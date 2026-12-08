@@ -140,7 +140,6 @@ class Responsive_Add_Ons {
 			add_action( 'wp_ajax_responsive-is-theme-active', array( $this, 'check_responsive_theme_active' ) );
 			add_action( 'wp_ajax_get-responsive', array( $this, 'get_responsive_theme' ) );
 			add_action( 'wp_ajax_responsive-sites-create-template', array( $this, 'create_elementor_template' ) );
-			add_action( 'wp_ajax_nopriv_responsive_ready_sites_welcome_banner_dismiss_notice', array( $this, 'responsive_ready_sites_welcome_banner_dismiss_notice' ) );
 			add_action( 'wp_ajax_responsive_ready_sites_welcome_banner_dismiss_notice', array( $this, 'responsive_ready_sites_welcome_banner_dismiss_notice' ) );
 
 			// Dismiss admin notice.
@@ -360,7 +359,17 @@ class Responsive_Add_Ons {
 	 * Updates the variable defined for first time activation.
 	 */
 	public function update_first_time_activation_variable() {
+
+		// Verify Nonce.
+		check_ajax_referer( 'responsive-addons', '_ajax_nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'You are not allowed to perform this action', 'responsive-add-ons' ) );
+		}
+
 		update_option( 'ra_first_time_activation', false );
+
+		wp_send_json_success();
 	}
 
 	/**
@@ -521,6 +530,10 @@ class Responsive_Add_Ons {
 	 */
 	public function responsive_ready_sites_welcome_banner_dismiss_notice() {
 		check_ajax_referer( 'responsive-addons', '_ajax_nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'You are not allowed to perform this action', 'responsive-add-ons' ) );
+		}
 		if ( isset( $_POST['action'] ) && 'responsive_ready_sites_welcome_banner_dismiss_notice' === $_POST['action'] ) {
 			set_transient( 'responsive_ready_sites_welcome_banner_dismissed_notice', true, 10 * YEAR_IN_SECONDS );
 			wp_send_json_success();
@@ -905,7 +918,8 @@ class Responsive_Add_Ons {
 			);
 
 			wp_localize_script( 'responsive-ready-sites-admin-import-react-js', 'responsiveSitesAdmin', $data );
-		} else {
+		} elseif ( current_user_can( 'manage_options' ) ) {
+			// Only expose the script and its nonce to administrators.
 			wp_enqueue_script( 'install-responsive-theme', RESPONSIVE_ADDONS_URI . 'admin/js/install-responsive-theme.js', array( 'jquery', 'updates' ), RESPONSIVE_ADDONS_VER, true );
 			wp_enqueue_style( 'install-responsive-theme', RESPONSIVE_ADDONS_URI . 'admin/css/install-responsive-theme.css', null, RESPONSIVE_ADDONS_VER, 'all' );
 			$data = apply_filters(
@@ -1134,6 +1148,43 @@ class Responsive_Add_Ons {
 	}
 
 	/**
+	 * Check that a URL points at a WP REST "pages" endpoint, as used by template imports.
+	 *
+	 * Prevents the AJAX handlers from being used to fetch arbitrary URLs.
+	 *
+	 * @since 3.5.8
+	 *
+	 * @param  string $url URL to validate.
+	 * @return bool
+	 */
+	private function is_valid_template_api_url( $url ) {
+
+		$parts = wp_parse_url( $url );
+
+		if ( empty( $parts['scheme'] ) || empty( $parts['host'] ) || empty( $parts['path'] ) ) {
+			return false;
+		}
+
+		if ( ! in_array( $parts['scheme'], array( 'http', 'https' ), true ) ) {
+			return false;
+		}
+
+		// Only allow fetching from the CyberChimps ready-sites API host, not arbitrary hosts/ports.
+		$allowed_host = wp_parse_url( CCRS_URL, PHP_URL_HOST );
+
+		if ( empty( $allowed_host ) || strcasecmp( $parts['host'], $allowed_host ) !== 0 ) {
+			return false;
+		}
+
+		// Reject an explicit non-default port (e.g. host:8080) used for port-scanning.
+		if ( ! empty( $parts['port'] ) ) {
+			return false;
+		}
+
+		return (bool) preg_match( '#/wp-json/wp/v2/pages/\d+/?$#', $parts['path'] );
+	}
+
+	/**
 	 * Elementor Templates Request
 	 *
 	 * @since 2.7.3
@@ -1148,6 +1199,10 @@ class Responsive_Add_Ons {
 		}
 
 		$api_url = isset( $_POST['url'] ) ? sanitize_text_field( wp_unslash( $_POST['url'] ) ) : '';
+
+		if ( ! $this->is_valid_template_api_url( $api_url ) ) {
+			wp_send_json_error( __( 'Invalid template URL', 'responsive-add-ons' ) );
+		}
 
 		$api_url = add_query_arg( $this->responsive_sites_get_api_params(), $api_url );
 
@@ -1184,6 +1239,10 @@ class Responsive_Add_Ons {
 		}
 
 		$api_url = isset( $_POST['url'] ) ? sanitize_text_field( wp_unslash( $_POST['url'] ) ) : '';
+
+		if ( ! $this->is_valid_template_api_url( $api_url ) ) {
+			wp_send_json_error( __( 'Invalid template URL', 'responsive-add-ons' ) );
+		}
 
 		$response = wp_safe_remote_get( $api_url );
 
@@ -1302,6 +1361,10 @@ class Responsive_Add_Ons {
 					$raw_data = json_decode( $raw_data, true );
 
 					if ( is_array( $raw_data ) ) {
+						// Users without unfiltered_html must not store raw markup such as <script>.
+						if ( ! current_user_can( 'unfiltered_html' ) ) {
+							$raw_data = $this->sanitize_elementor_markup( $raw_data );
+						}
 						$raw_data = wp_slash( wp_json_encode( $raw_data ) );
 					} else {
 						$raw_data = wp_slash( $raw_data );
@@ -1580,6 +1643,10 @@ class Responsive_Add_Ons {
 		// Verify Nonce.
 		check_ajax_referer( 'responsive-addons', '_ajax_nonce' );
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'You are not allowed to perform this action', 'responsive-add-ons' ) );
+		}
+
 		$responsive_pro_slug = 'responsive-addons-pro/responsive-addons-pro.php';
 		if ( ! function_exists( 'get_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -1614,6 +1681,9 @@ class Responsive_Add_Ons {
 	 * Check if Responsive Addons Pro License is Active.
 	 */
 	public function is_responsive_pro_license_is_active() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'You are not allowed to perform this action', 'responsive-add-ons' ) );
+		}
 		global $wcam_lib_responsive_pro;
 		if ( is_null( $wcam_lib_responsive_pro ) ) {
 			wp_send_json_error();
@@ -2392,6 +2462,10 @@ class Responsive_Add_Ons {
 		// Verify Nonce.
 		check_ajax_referer( 'responsive-addons', '_ajax_nonce' );
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'You are not allowed to perform this action', 'responsive-add-ons' ) );
+		}
+
 		$favorite_sites = array();
 
 		$current_page_builder_sites = $this->get_sites_by_page_builder();
@@ -2576,6 +2650,10 @@ class Responsive_Add_Ons {
 	public function update_all_sites_fav_status() {
 
 		check_ajax_referer( 'responsive-addons', '_ajax_nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'You are not allowed to perform this action', 'responsive-add-ons' ) );
+		}
 
 		wp_send_json_success( $this->get_all_sites() );
 	}
