@@ -3,9 +3,9 @@ Contributors: cyberchimps
 Donate Link: https://cyberchimps.com
 Tags: elementor templates, block templates, elementor, templates, gutenberg
 Requires at least: 5.0
-Tested up to: 7.1.5
+Tested up to: 7.2
 Requires PHP: 5.6
-Stable tag: 3.5.8
+Stable tag: 3.5.9
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -217,6 +217,12 @@ If you like Responsive Starter Templates Plugin, consider checking out our other
 4. Check connection status in settings tab.
 
 == Changelog ==
+
+= 3.5.9 - 24th December 2026 =
+
+* Security Fix - Fixed a privilege escalation vulnerability that let Authors publish/edit Site Builder content directly, including the site-wide header and footer.
+* Security Fix - Fixed an issue that allowed unauthorized users to upload XML/JSON files through the ready-sites importer.
+* Security Fix - Fixed missing authorization checks on the admin notice dismiss and snooze actions.
 
 = 3.5.8 - 8th December 2026 =
 * Fix - Strengthened the codebase to further protect your website.

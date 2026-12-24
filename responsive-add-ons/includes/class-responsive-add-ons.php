@@ -291,6 +291,8 @@ class Responsive_Add_Ons {
 		} elseif ( false === (bool) get_transient( 'responsive_addons_ask_review_flag' ) && false === get_option( 'responsive_addons_review_notice_dismissed' ) ) {
 
 			$image_path = RESPONSIVE_ADDONS_DIR_URL . 'admin/images/svgs/responsive-starter-templates-thumbnail.svg';
+			$change_timeout_url = '?responsive-addons-review-notice-change-timeout=true&_wpnonce=' . wp_create_nonce( 'responsive_addons_review_notice_change_timeout' );
+			$dismiss_url        = '?responsive-addons-notice-dismissed=true&_wpnonce=' . wp_create_nonce( 'responsive_addons_notice_dismiss' );
 			printf(
 				'<div class="notice notice-warning rst-ask-for-review-notice">
 					<div class="rst-ask-for-review-notice-container">
@@ -307,18 +309,18 @@ class Responsive_Add_Ons {
 								%5$s
 								</a>
 								<span class="dashicons dashicons-calendar"></span>
-								<a href="?responsive-addons-review-notice-change-timeout=true" data-repeat-notice-after="60" class="responsive-notice-close responsive-review-notice">
+								<a href="%8$s" data-repeat-notice-after="60" class="responsive-notice-close responsive-review-notice">
 								%6$s
 								</a>
 								<span class="dashicons dashicons-smiley"></span>
-								<a href="?responsive-addons-notice-dismissed=true" class="responsive-notice-close responsive-review-notice">
+								<a href="%9$s" class="responsive-notice-close responsive-review-notice">
 								%7$s
 								</a>
 							</div>
 						</div>
 					</div>
 					<div class="rst-review-notice-dismiss">
-						<a href="?responsive-addons-notice-dismissed=true"><span class="dashicons dashicons-no"></span></a>
+						<a href="%9$s"><span class="dashicons dashicons-no"></span></a>
 					</div>
 				</div>',
 				esc_url( $image_path ),
@@ -327,7 +329,9 @@ class Responsive_Add_Ons {
 				esc_html__( 'Could you please do us a BIG favor and give it a 5-star rating on WordPress? This would boost our motivation and help other users make a comfortable decision while choosing the Responsive Starter Templates plugin.', 'responsive-add-ons' ),
 				esc_html__( 'Ok, you deserve it', 'responsive-add-ons' ),
 				esc_html__( 'Nope, maybe later', 'responsive-add-ons' ),
-				esc_html__( 'I already did', 'responsive-add-ons' )
+				esc_html__( 'I already did', 'responsive-add-ons' ),
+				esc_url( $change_timeout_url ),
+				esc_url( $dismiss_url )
 			);
 			do_action( 'tag_review' );
 		}
@@ -338,8 +342,14 @@ class Responsive_Add_Ons {
 	 */
 	public function responsive_addons_notice_dismissed() {
 		if ( isset( $_GET['responsive-addons-notice-dismissed'] ) ) {
+			if ( ! current_user_can( 'manage_options' )
+				|| ! isset( $_GET['_wpnonce'] )
+				|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), 'responsive_addons_notice_dismiss' )
+			) {
+				return;
+			}
 			update_option( 'responsive_addons_review_notice_dismissed', true );
-			wp_safe_redirect( remove_query_arg( array( 'responsive-addons-notice-dismissed' ), wp_get_referer() ) );
+			wp_safe_redirect( remove_query_arg( array( 'responsive-addons-notice-dismissed', '_wpnonce' ), wp_get_referer() ) );
 			exit;
 		}
 	}
@@ -349,8 +359,14 @@ class Responsive_Add_Ons {
 	 */
 	public function responsive_addons_notice_change_timeout() {
 		if ( isset( $_GET['responsive-addons-review-notice-change-timeout'] ) ) {
+			if ( ! current_user_can( 'manage_options' )
+				|| ! isset( $_GET['_wpnonce'] )
+				|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), 'responsive_addons_review_notice_change_timeout' )
+			) {
+				return;
+			}
 			set_transient( 'responsive_addons_ask_review_flag', true, DAY_IN_SECONDS );
-			wp_safe_redirect( remove_query_arg( array( 'responsive-addons-review-notice-change-timeout' ), wp_get_referer() ) );
+			wp_safe_redirect( remove_query_arg( array( 'responsive-addons-review-notice-change-timeout', '_wpnonce' ), wp_get_referer() ) );
 			exit;
 		}
 	}

@@ -208,6 +208,10 @@ if ( ! class_exists( 'Responsive_Ready_Sites_WXR_Importer' ) ) :
 		 */
 		public function add_mime_type_xml_and_json( $mimes ) {
 
+			if ( ! current_user_can( 'install_plugins' ) ) {
+				return $mimes;
+			}
+
 			// Allow XML files.
 			$mimes['xml'] = 'text/xml';
 

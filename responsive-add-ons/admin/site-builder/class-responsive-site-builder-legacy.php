@@ -107,10 +107,6 @@ if ( ! class_exists( 'Responsive_Site_Builder_Legacy' ) ) {
 				return $args;
 			}
 
-			if ( ! current_user_can( 'manage_options' ) ) {
-				return $args;
-			}
-
 			$args['show_ui']      = true;
 			$args['show_in_menu'] = 'responsive_add_ons'; // nests under the existing "Responsive" menu.
 			$args['show_in_rest'] = false; // keep the default REST post controller off this type.
